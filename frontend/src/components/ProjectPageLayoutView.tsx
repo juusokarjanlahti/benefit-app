@@ -14,8 +14,57 @@ type Slot = {
   componentId: number | null;
 };
 
-function readSlots(key: string): Slot[] {
-  const stored: unknown = JSON.parse(localStorage.getItem(key) ?? "[]");
+// Matches the Housing Benefit Portal fixture in database-seed-dev.sql.
+const demoFamily = "705bc8f9-187c-43eb-ab05-e70ecd497f90";
+const demoAreas = [
+  ["Application details", "header", "Portal navigation", "Portal navigation"],
+  ["Application details", "main", "Applicant summary", "Applicant summary"],
+  [
+    "Application details",
+    "main",
+    "Current application stage",
+    "Application status",
+  ],
+  ["Application details", "main", "Recent activity", null],
+  [
+    "Application details",
+    "footer",
+    "Help and privacy",
+    "Help and privacy links",
+  ],
+  ["Supporting documents", "header", "Portal navigation", "Portal navigation"],
+  ["Supporting documents", "main", "Documents on file", "Submitted documents"],
+  [
+    "Supporting documents",
+    "main",
+    "Upload proof of rent",
+    "Upload proof of rent",
+  ],
+  ["Supporting documents", "sidebar", "Accepted file formats", null],
+  [
+    "Supporting documents",
+    "footer",
+    "Help and privacy",
+    "Help and privacy links",
+  ],
+] as const satisfies ReadonlyArray<
+  readonly [string, Region, string, string | null]
+>;
+
+function demoSlots(components: TGenericComponent[]): Slot[] {
+  return demoAreas.map(([page, region, name, title], index) => ({
+    id: `demo-${index}`,
+    page,
+    region,
+    name,
+    componentId: title
+      ? (components.find((component) => component.title === title)?.id ?? null)
+      : null,
+  }));
+}
+
+function readSlots(value: string): Slot[] {
+  const stored: unknown = JSON.parse(value);
   if (!Array.isArray(stored)) throw new Error("Invalid page mappings");
   return stored.filter(
     (slot): slot is Slot =>
@@ -30,10 +79,12 @@ function readSlots(key: string): Slot[] {
 
 export default function ProjectPageLayoutView({
   projectId,
+  familyId,
   account,
   components,
 }: {
   projectId: number;
+  familyId?: string;
   account: string;
   components: TGenericComponent[];
 }) {
@@ -41,10 +92,18 @@ export default function ProjectPageLayoutView({
   const t = useTranslations().componentViews;
   const storageKey = `${import.meta.env.BASE_URL}benefit:page-layout:${encodeURIComponent(account)}:${projectId}`;
   const [layout, setLayout] = useState(() => {
+    const defaults =
+      import.meta.env.DEV && familyId === demoFamily
+        ? demoSlots(components)
+        : [];
     try {
-      return { slots: readSlots(storageKey), storageError: false };
+      const saved = localStorage.getItem(storageKey);
+      return {
+        slots: saved === null ? defaults : readSlots(saved),
+        storageError: false,
+      };
     } catch {
-      return { slots: [] as Slot[], storageError: true };
+      return { slots: defaults, storageError: true };
     }
   });
   const [selectedPage, setSelectedPage] = useState("");

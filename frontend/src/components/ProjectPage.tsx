@@ -732,6 +732,7 @@ export default function ProjectPage() {
             <ProjectPageLayoutView
               key={`${appUser?.username}:${project.id}`}
               projectId={project.id}
+              familyId={project.familyId}
               account={appUser?.username ?? ""}
               components={sortedComponents}
             />
